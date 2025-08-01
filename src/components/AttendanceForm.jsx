@@ -1,11 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { db } from "../config/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
 
-const AttendanceForm = () => {
+const AttendanceForm = ({ selectedAttendance, clearSelection, fetchData }) => {
   const [className, setClassName] = useState("");
   const [date, setDate] = useState("");
   const [present, setPresent] = useState("");
+
+  useEffect(() => {
+    if (selectedAttendance) {
+      setClassName(selectedAttendance.className);
+      setDate(selectedAttendance.date);
+      setPresent((selectedAttendance.present || []).join(", "));
+    }
+  }, [selectedAttendance]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -13,19 +21,35 @@ const AttendanceForm = () => {
       alert("Please fill all fields");
       return;
     }
-    await addDoc(collection(db, "attendance"), {
+
+    const attendanceData = {
       className,
       date,
       present: present.split(",").map((s) => s.trim()),
-    });
-    setClassName("");
-    setDate("");
-    setPresent("");
+    };
+
+    try {
+      if (selectedAttendance) {
+        const docRef = doc(db, "attendance", selectedAttendance.id);
+        await updateDoc(docRef, attendanceData);
+        clearSelection(); // Reset form after edit
+      } else {
+        await addDoc(collection(db, "attendance"), attendanceData);
+      }
+      setClassName("");
+      setDate("");
+      setPresent("");
+      fetchData(); // refresh the report
+    } catch (err) {
+      console.error("Error saving attendance:", err);
+    }
   };
 
   return (
     <div className="bg-white p-6 rounded-xl shadow mb-8 transition hover:shadow-lg">
-      <h3 className="text-lg font-semibold text-blue-700 mb-4">📝 Mark Attendance</h3>
+      <h3 className="text-lg font-semibold text-blue-700 mb-4">
+        {selectedAttendance ? "✏️ Edit Attendance" : "📝 Mark Attendance"}
+      </h3>
       <form onSubmit={handleSubmit} className="grid gap-4">
         <input
           type="text"
@@ -33,14 +57,12 @@ const AttendanceForm = () => {
           value={className}
           onChange={(e) => setClassName(e.target.value)}
           className="p-2 border rounded focus:ring-2 focus:ring-blue-500"
-          required
         />
         <input
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
           className="p-2 border rounded focus:ring-2 focus:ring-blue-500"
-          required
         />
         <textarea
           rows="3"
@@ -48,14 +70,24 @@ const AttendanceForm = () => {
           value={present}
           onChange={(e) => setPresent(e.target.value)}
           className="p-2 border rounded focus:ring-2 focus:ring-blue-500"
-          required
         ></textarea>
-        <button
-          type="submit"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded transition duration-300"
-        >
-          Submit
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded"
+          >
+            {selectedAttendance ? "Update" : "Submit"}
+          </button>
+          {selectedAttendance && (
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
     </div>
   );

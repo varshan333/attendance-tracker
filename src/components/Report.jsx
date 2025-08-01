@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { db } from "../config/firebase";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
 
-const Report = () => {
+const Report = ({ onEdit, fetchFlag }) => {
   const [report, setReport] = useState([]);
 
   const fetchData = async () => {
@@ -13,7 +13,14 @@ const Report = () => {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchFlag]);
+
+  const handleDelete = async (id) => {
+    if (window.confirm("Are you sure you want to delete this record?")) {
+      await deleteDoc(doc(db, "attendance", id));
+      fetchData();
+    }
+  };
 
   return (
     <div className="bg-white p-6 rounded-xl shadow transition hover:shadow-lg">
@@ -27,16 +34,29 @@ const Report = () => {
           {report.map((item) => (
             <li
               key={item.id}
-              className="bg-gray-50 p-4 rounded shadow-sm flex justify-between hover:bg-gray-100 transition"
+              className="bg-gray-50 p-4 rounded shadow-sm hover:bg-gray-100 transition"
             >
-              <div>
-                <strong>{item.className}</strong> – {item.date}
-              </div>
-              <div className="text-sm text-gray-600">
-                ✅{" "}
-                {Array.isArray(item.present)
-                  ? item.present.join(", ")
-                  : "No data"}
+              <div className="flex justify-between items-start">
+                <div>
+                  <strong>{item.className}</strong> – {item.date}
+                  <br />
+                  ✅ {item.present?.join ? item.present.join(", ") : "No students marked"}
+
+                </div>
+                <div className="space-x-2">
+                  <button
+                    onClick={() => onEdit(item)}
+                    className="bg-yellow-400 hover:bg-yellow-500 text-white px-2 py-1 rounded"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             </li>
           ))}
